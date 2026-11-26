@@ -7,6 +7,7 @@ Run locally:
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -96,11 +97,33 @@ else:
         "**Tab 4 (Research Dashboard) works immediately!**"
     )
 
-github_token = st.sidebar.text_input(
+def _get_default_github_token() -> str:
+    """Read optional GITHUB_TOKEN from Streamlit Secrets or environment variables (never hardcoded)."""
+    try:
+        if "GITHUB_TOKEN" in st.secrets:
+            return str(st.secrets["GITHUB_TOKEN"]).strip()
+    except Exception:
+        pass
+    return os.environ.get("GITHUB_TOKEN", "").strip()
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def _cached_fetch_prs(owner: str, repo: str, pr_num: int | None, limit: int, token: str) -> pd.DataFrame:
+    tok = token or None
+    if pr_num is not None:
+        return fetch_single_pull_request(owner, repo, pr_num, token=tok)
+    return fetch_open_pull_requests(owner, repo, limit=limit, token=tok)
+
+
+default_gh_token = _get_default_github_token()
+github_token_input = st.sidebar.text_input(
     "GitHub Token (optional)",
     type="password",
-    help="Not required for public repos (60 req/hr free). Add a token for private repos or higher rate limits.",
+    help="Already configured via server secrets if deployed. Paste a personal token to override (5,000 req/hr).",
 )
+github_token = github_token_input.strip() or default_gh_token
+if default_gh_token and not github_token_input.strip():
+    st.sidebar.caption("🔑 GitHub API token active via server secrets (5,000 req/hr).")
 high_thr = st.sidebar.slider("High Risk Threshold (%)", 20, 60, 35, 5) / 100.0
 med_thr = st.sidebar.slider("Medium Risk Threshold (%)", 5, 30, 15, 5) / 100.0
 
@@ -140,10 +163,7 @@ with tab1:
             try:
                 owner, repo, pr_num = parse_github_url(gh_input)
                 with st.spinner(f"Fetching live PR data from github.com/{owner}/{repo}..."):
-                    if pr_num is not None:
-                        prs_df = fetch_single_pull_request(owner, repo, pr_num, token=github_token or None)
-                    else:
-                        prs_df = fetch_open_pull_requests(owner, repo, limit=max_prs, token=github_token or None)
+                    prs_df = _cached_fetch_prs(owner, repo, pr_num, max_prs, github_token)
 
                 if prs_df.empty:
                     st.info(f"No open Pull Requests found in `{owner}/{repo}`.")
@@ -169,7 +189,16 @@ with tab1:
                     with st.expander("View Full Technical Table (Model Breakdown)"):
                         st.dataframe(scored, use_container_width=True)
             except Exception as exc:
-                st.error(f"GitHub fetch failed: {exc}")
+                err_msg = str(exc)
+                if "403" in err_msg and "rate limit" in err_msg.lower():
+                    st.error(
+                        "GitHub API rate limit reached on this shared cloud IP (60 unauthenticated req/hr). "
+                        "Fix: add a free read-only `GITHUB_TOKEN` in **Streamlit App Settings → Secrets** "
+                        "(or paste one in the left sidebar) for **5,000 req/hr**, or use **Tab 2 (Live Git Repo Commits)** "
+                        "which clones via `git` without API limits!"
+                    )
+                else:
+                    st.error(f"GitHub fetch failed: {exc}")
 
 # ==============================================================================
 # TAB 2: Live Git Repository Commits (Full 14 Historical Kamei Metrics)
