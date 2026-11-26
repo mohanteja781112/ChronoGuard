@@ -1,0 +1,64 @@
+name: ChronoGuard Automated PR Risk Triage
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  chronoguard-triage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with Git history (for Kamei metrics)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 100
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install ChronoGuard inference dependencies
+        run: |
+          pip install -q lightgbm catboost scikit-learn transformers torch joblib pyyaml pandas numpy requests
+
+      - name: Run ChronoGuard on PR HEAD commit
+        id: chronoguard
+        run: |
+          python scripts/ci_analyze_pr.py \
+            --repo . \
+            --ref HEAD \
+            --model results/models/chronoguard_prod.joblib \
+            --markdown-out chronoguard_comment.md \
+            --json-out chronoguard_result.json
+
+      - name: Post or Update ChronoGuard PR Comment & Risk Label
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.readFileSync('chronoguard_comment.md', 'utf8');
+            const result = JSON.parse(fs.readFileSync('chronoguard_result.json', 'utf8'));
+            const marker = '<!-- chronoguard-risk-report -->';
+            const fullBody = `${marker}\n${body}`;
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+
+            // Update existing ChronoGuard comment if present, else create a new one
+            const comments = await github.rest.issues.listComments({ owner, repo, issue_number });
+            const existing = comments.data.find(c => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body: fullBody });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body: fullBody });
+            }
+
+            // Apply automated risk label for review routing & CI gating
+            const tier = String(result.risk_tier || 'LOW').toLowerCase();
+            const label = `chronoguard:${tier}-risk`;
+            await github.rest.issues.addLabels({ owner, repo, issue_number, labels: [label] });

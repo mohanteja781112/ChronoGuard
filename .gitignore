@@ -1,0 +1,49 @@
+# Secrets & credentials (NEVER commit)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*secret*
+*credentials*
+.streamlit/secrets.toml
+
+# Python & build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# Large datasets & raw archives (keep in Google Drive / local disk, not git)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+data/embeddings/*
+!data/embeddings/.gitkeep
+
+# Temporary run checkpoints & CI scratch outputs
+results/metrics/step4_checkpoints/
+results/metrics/step5_checkpoints/
+catboost_info/
+chronoguard_comment.md
+chronoguard_result.json
+*.log
+*.tmp
+
+# Notebook checkpoints
+.ipynb_checkpoints/
+
+# OS & Editor settings
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

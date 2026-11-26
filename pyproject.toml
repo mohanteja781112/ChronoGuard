@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chronoguard"
+version = "0.1.0"
+description = "ChronoGuard: Delayed-Feedback-Aware and Uncertainty-Guided JIT Software Defect Prediction"
+requires-python = ">=3.10"
+
+[tool.setuptools.packages.find]
+where = ["src"]

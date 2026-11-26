@@ -1,0 +1,64 @@
+project:
+  name: ChronoGuard
+  random_seeds: [42, 123, 456, 789, 2024]
+  colab_drive_root: "/content/drive/MyDrive/ChronoGuard"
+
+datasets:
+  primary:
+    name: jit_defects4j
+    source_repo: "https://github.com/jacknichao/JIT-Fine"
+    raw_subdir: "jit_defects4j"
+    processed_file: "jit_defects4j_unified.parquet"
+    kamei_features:
+      - ns
+      - nd
+      - nf
+      - entropy
+      - la
+      - ld
+      - lt
+      - fix
+      - ndev
+      - age
+      - nuc
+      - exp
+      - rexp
+      - sexp
+  complementary:
+    cabral_icse19:
+      name: cabral_icse19
+      zenodo_record_id: "2592931"
+      source_repo: "https://github.com/geocabral/spdisc-icse19"
+      raw_subdir: "cabral_icse19"
+      purpose: "Empirical verification-latency (label delay) distributions"
+    apachejit:
+      name: apachejit
+      zenodo_record_id: "5907002"
+      raw_subdir: "apachejit"
+      purpose: "Long-horizon 17-year temporal drift benchmark (optional)"
+
+semantic_representation:
+  model_name: "microsoft/codebert-base"
+  alternative_model: "microsoft/unixcoder-base"
+  max_length: 256
+  batch_size: 64
+  pca_components: 64
+
+chronological_simulation:
+  window_strategy: "time_based"   # 'time_based' or 'count_based'
+  window_days: 30
+  warmup_fraction: 0.20
+  delay_scenarios_days: [0, 30, 60, 90, 180]
+  include_empirical_delay: true
+
+chronoguard:
+  ensemble_members:
+    - lightgbm
+    - catboost
+    - mlp
+  calibration:
+    method: "platt"               # 'platt', 'isotonic', or 'temperature'
+    rolling_window_size: 500
+    min_labeled_samples: 100
+  review_budgets_effort_pct: [0.05, 0.10, 0.20, 0.30]
+  effort_column: "effort_loc"     # la + ld (with floor of 1)

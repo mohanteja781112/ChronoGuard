@@ -1,0 +1,41 @@
+{
+  "n_commits": 1288,
+  "n_buggy": 42,
+  "base_bug_rate": 0.0326,
+  "ranking_and_calibration": {
+    "n_commits": 1288.0,
+    "n_buggy": 42.0,
+    "defect_rate": 0.0326,
+    "roc_auc": 0.8529,
+    "pr_auc": 0.3263,
+    "f1_at_05": 0.1923,
+    "brier": 0.0273,
+    "ece": 0.0255,
+    "log_loss": 0.1141,
+    "p_opt": 0.9013,
+    "ifa": 2.0,
+    "recall_at_5pct": 0.5476,
+    "precision_at_5pct": 0.1144,
+    "pci_at_5pct": 0.1561,
+    "recall_at_10pct": 0.6905,
+    "precision_at_10pct": 0.0738,
+    "pci_at_10pct": 0.3051,
+    "recall_at_20pct": 0.8095,
+    "precision_at_20pct": 0.0531,
+    "pci_at_20pct": 0.4969,
+    "recall_at_30pct": 0.881,
+    "precision_at_30pct": 0.0464,
+    "pci_at_30pct": 0.6188
+  },
+  "threshold_confusion_matrices": [
+    {"threshold": 0.15, "accuracy": 0.9092, "precision": 0.2137, "recall": 0.6667, "f1": 0.3237, "tp": 28, "fp": 103, "tn": 1143, "fn": 14, "flagged_commits": 131},
+    {"threshold": 0.25, "accuracy": 0.9495, "precision": 0.3231, "recall": 0.5, "f1": 0.3925, "tp": 21, "fp": 44, "tn": 1202, "fn": 21, "flagged_commits": 65},
+    {"threshold": 0.35, "accuracy": 0.9612, "precision": 0.375, "recall": 0.2857, "f1": 0.3243, "tp": 12, "fp": 20, "tn": 1226, "fn": 30, "flagged_commits": 32},
+    {"threshold": 0.5, "accuracy": 0.9674, "precision": 0.5, "recall": 0.119, "f1": 0.1923, "tp": 5, "fp": 5, "tn": 1241, "fn": 37, "flagged_commits": 10}
+  ],
+  "top_k_hit_rates": {
+    "top_10": {"base_bug_rate": 0.0326, "precision_by_risk_prob": 0.5, "lift_by_risk_prob": 15.33, "precision_by_priority_queue": 0.1, "lift_by_priority_queue": 3.07},
+    "top_20": {"base_bug_rate": 0.0326, "precision_by_risk_prob": 0.45, "lift_by_risk_prob": 13.8, "precision_by_priority_queue": 0.25, "lift_by_priority_queue": 7.67},
+    "top_50": {"base_bug_rate": 0.0326, "precision_by_risk_prob": 0.36, "lift_by_risk_prob": 11.04, "precision_by_priority_queue": 0.18, "lift_by_priority_queue": 5.52}
+  }
+}

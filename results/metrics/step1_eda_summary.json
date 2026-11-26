@@ -1,0 +1,100 @@
+{
+  "total_commits": 27319,
+  "buggy_commits": 2332,
+  "clean_commits": 24987,
+  "defect_rate": 0.085362,
+  "unique_commit_ids": 27319,
+  "duplicate_commit_ids": 0,
+  "num_projects": 21,
+  "present_kamei_features": [
+    "ns",
+    "nd",
+    "nf",
+    "entropy",
+    "la",
+    "ld",
+    "lt",
+    "fix",
+    "ndev",
+    "age",
+    "nuc",
+    "exp",
+    "rexp",
+    "sexp"
+  ],
+  "missing_kamei_features": [],
+  "missing_values_top10": {},
+  "original_splits": {
+    "test": {
+      "count": 5480,
+      "buggy": 475,
+      "defect_rate": 0.086679
+    },
+    "train": {
+      "count": 16374,
+      "buggy": 1390,
+      "defect_rate": 0.084891
+    },
+    "valid": {
+      "count": 5465,
+      "buggy": 467,
+      "defect_rate": 0.085453
+    }
+  },
+  "chronology": {
+    "has_timestamps": true,
+    "non_null_timestamps": 27319,
+    "min_timestamp": "2001-03-27T05:25:57+00:00",
+    "max_timestamp": "2019-04-06T22:21:26+00:00",
+    "span_days": 6584.71,
+    "span_years": 18.03,
+    "is_monotonic_increasing": true
+  },
+  "yearly_drift": [
+    { "year": 2001, "commits": 142, "buggy": 5, "defect_rate": 0.0352 },
+    { "year": 2002, "commits": 970, "buggy": 58, "defect_rate": 0.0598 },
+    { "year": 2003, "commits": 1552, "buggy": 73, "defect_rate": 0.047 },
+    { "year": 2004, "commits": 1336, "buggy": 111, "defect_rate": 0.0831 },
+    { "year": 2005, "commits": 948, "buggy": 106, "defect_rate": 0.1118 },
+    { "year": 2006, "commits": 1191, "buggy": 207, "defect_rate": 0.1738 },
+    { "year": 2007, "commits": 956, "buggy": 155, "defect_rate": 0.1621 },
+    { "year": 2008, "commits": 1235, "buggy": 197, "defect_rate": 0.1595 },
+    { "year": 2009, "commits": 1758, "buggy": 186, "defect_rate": 0.1058 },
+    { "year": 2010, "commits": 1352, "buggy": 103, "defect_rate": 0.0762 },
+    { "year": 2011, "commits": 3409, "buggy": 243, "defect_rate": 0.0713 },
+    { "year": 2012, "commits": 2507, "buggy": 235, "defect_rate": 0.0937 },
+    { "year": 2013, "commits": 2751, "buggy": 234, "defect_rate": 0.0851 },
+    { "year": 2014, "commits": 2211, "buggy": 186, "defect_rate": 0.0841 },
+    { "year": 2015, "commits": 1653, "buggy": 121, "defect_rate": 0.0732 },
+    { "year": 2016, "commits": 1251, "buggy": 60, "defect_rate": 0.048 },
+    { "year": 2017, "commits": 1288, "buggy": 42, "defect_rate": 0.0326 },
+    { "year": 2018, "commits": 781, "buggy": 10, "defect_rate": 0.0128 },
+    { "year": 2019, "commits": 28, "buggy": 0, "defect_rate": 0.0 }
+  ],
+  "effort_loc_summary": {
+    "mean": 176.36,
+    "std": 496.09,
+    "min": 1.0,
+    "max": 9650.0,
+    "quantiles": {
+      "0.1": 4.0,
+      "0.25": 10.0,
+      "0.5": 35.0,
+      "0.75": 131.0,
+      "0.9": 398.0,
+      "0.99": 2427.64
+    },
+    "median_buggy": 158.0,
+    "median_clean": 31.0
+  },
+  "commit_message_coverage": {
+    "non_empty_fraction": 0.9994,
+    "median_tokens": 12.0,
+    "p90_tokens": 34.0
+  },
+  "code_diff_coverage": {
+    "non_empty_fraction": 1.0,
+    "median_tokens": 181.0,
+    "p90_tokens": 1430.0
+  }
+}

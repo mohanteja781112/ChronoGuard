@@ -1,0 +1,9 @@
+scenario,display_name,roc_auc,pr_auc,recall_at_20pct,p_opt,ifa,brier,ece
+delay_90d,ChronoGuard (Full),0.8664,0.5129,0.6723,0.8562,6.0833,0.0604,0.0394
+delay_90d,w/o Rolling Calibration (Raw Ensemble),0.8664,0.5129,0.6826,0.8581,7.5417,0.0623,0.0424
+delay_90d,w/o Uncertainty Penalty (λ=0),0.8664,0.5129,0.6782,0.8600,7.4167,0.0604,0.0394
+delay_90d,w/o Review Overhead c0 (c0=0),0.8664,0.5129,0.6933,0.8652,14.2083,0.0604,0.0394
+delay_90d,w/o Uncertainty & Overhead (p/LOC),0.8664,0.5129,0.6952,0.8659,15.6875,0.0604,0.0394
+delay_90d,w/o Heterogeneous Ensemble (LGBM only),0.8611,0.4947,0.6770,0.8591,8.4583,0.0621,0.0423
+delay_90d,w/o Recency Decay Weighting,0.8654,0.5107,0.6671,0.8553,6.3542,0.0607,0.0411
+delay_90d,w/o Survival Pending Weighting,0.8674,0.5143,0.6814,0.8593,5.2708,0.0605,0.0414

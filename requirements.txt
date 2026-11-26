@@ -1,0 +1,27 @@
+# Core data & scientific stack
+numpy>=1.24,<3.0
+pandas>=2.0
+scipy>=1.11
+pyarrow>=14.0
+pyyaml>=6.0
+tqdm>=4.66
+requests>=2.31
+joblib>=1.3
+
+# Modeling, calibration & metrics
+scikit-learn>=1.4
+lightgbm>=4.3
+catboost>=1.2
+statsmodels>=0.14
+
+# Semantic embeddings (CodeBERT)
+torch>=2.1
+transformers>=4.40
+
+# Interactive Web UI & Visualization
+streamlit>=1.35
+matplotlib>=3.8
+seaborn>=0.13
+
+# Testing
+pytest>=8.0

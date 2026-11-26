@@ -1,0 +1,338 @@
+"""ChronoGuard Interactive Web Dashboard (Streamlit).
+
+Run locally:
+    streamlit run app.py
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+ROOT = Path(__file__).resolve().parent
+SRC_DIR = str(ROOT / "src")
+if SRC_DIR not in sys.path:
+    sys.path.insert(0, SRC_DIR)
+
+from chronoguard.inference import (
+    ChronoGuardPredictor,
+    build_manual_commit_record,
+    extract_recent_commits,
+    fetch_open_pull_requests,
+    fetch_single_pull_request,
+    parse_github_url,
+)
+
+st.set_page_config(
+    page_title="ChronoGuard — AI Code Review Triage",
+    page_icon="🛡️",
+    layout="wide",
+)
+
+MODEL_PATH = ROOT / "results" / "models" / "chronoguard_prod.joblib"
+
+
+@st.cache_resource(show_spinner="Loading ChronoGuard production model bundle...")
+def load_predictor(path_str: str) -> ChronoGuardPredictor | None:
+    p = Path(path_str)
+    if not p.exists():
+        return None
+    return ChronoGuardPredictor.load(p)
+
+
+def _render_risk_card(row: pd.Series, pr_url: str | None = None) -> None:
+    tier = str(row["risk_tier"]).upper()
+    p_pct = float(row["p_cal"]) * 100.0
+    unc_pct = float(row["epistemic_std"]) * 100.0
+    effort = int(row["effort_loc"])
+    rank = int(row["review_rank"])
+    cid = str(row["commit_id"])
+    msg = str(row["commit_message"]).splitlines()[0]
+    drivers = str(row["top_risk_drivers"])
+    conf = str(row["confidence"])
+
+    if tier == "HIGH":
+        badge, action = "🔴 HIGH RISK — Inspect Immediately", "Assign senior review + thorough regression tests."
+    elif tier == "MEDIUM":
+        badge, action = "🟡 MEDIUM RISK — Inspect Carefully", "Prioritize for peer review and edge-case tests."
+    else:
+        badge, action = "🟢 LOW RISK — Safe for Quick Review", "Fast-track eligible; quick skim is sufficient."
+
+    with st.container(border=True):
+        c1, c2, c3, c4 = st.columns([3.2, 1.1, 1.1, 1.2])
+        title_line = f"**#{rank} · [{cid}]({pr_url})** — {msg}" if pr_url else f"**#{rank} · `{cid}`** — {msg}"
+        c1.markdown(title_line)
+        c1.caption(f"Why flagged: {drivers}")
+        c2.metric("Bug Risk", f"{p_pct:.1f}%", f"±{unc_pct:.1f}% unc.", delta_color="off")
+        c3.metric("Review Size", f"{effort:,} LOC")
+        c4.markdown(f"**{badge}**")
+        c4.caption(f"{conf}")
+        st.caption(f"Recommended action: {action}")
+
+
+# --- Sidebar ---
+st.sidebar.title("🛡️ ChronoGuard")
+st.sidebar.caption("Delayed-Feedback-Aware & Uncertainty-Guided PR/Commit Risk Triage")
+
+predictor = load_predictor(str(MODEL_PATH))
+if predictor is not None:
+    meta = predictor.train_metadata
+    st.sidebar.success(
+        f"Model Ready ({meta.get('n_train_commits', '?'):,} commits, "
+        f"{meta.get('train_start', '')}–{meta.get('train_end', '')})"
+    )
+else:
+    st.sidebar.warning(
+        "Model file not found at `results/models/chronoguard_prod.joblib`.\n\n"
+        "Download it from Google Drive (`MyDrive ChronoGuard/results/models/chronoguard_prod.joblib`) "
+        "into your local `results/models/` folder to enable live scoring in Tabs 1–3. "
+        "**Tab 4 (Research Dashboard) works immediately!**"
+    )
+
+github_token = st.sidebar.text_input(
+    "GitHub Token (optional)",
+    type="password",
+    help="Not required for public repos (60 req/hr free). Add a token for private repos or higher rate limits.",
+)
+high_thr = st.sidebar.slider("High Risk Threshold (%)", 20, 60, 35, 5) / 100.0
+med_thr = st.sidebar.slider("Medium Risk Threshold (%)", 5, 30, 15, 5) / 100.0
+
+st.title("🛡️ ChronoGuard — Smart Pull Request & Commit Risk Triage")
+st.markdown(
+    "Predicts **which Pull Requests and commits are most likely to introduce hidden bugs** using "
+    "both **CodeBERT code semantics** and **Git process history**, ranking your team's review queue "
+    "to catch **~67–81% of bugs using just 20% of review effort**."
+)
+
+tab1, tab2, tab3, tab4 = st.tabs(
+    [
+        "🔀 Live GitHub Open PRs",
+        "📦 Live Git Repo Commits",
+        "✍️ Test Custom Commit / Diff",
+        "📊 Evaluator Research Dashboard",
+    ]
+)
+
+# ==============================================================================
+# TAB 1: Live GitHub Open PRs (Direct REST API — No Manual Paste Needed!)
+# ==============================================================================
+with tab1:
+    st.subheader("Automatically Triage Live Open Pull Requests from GitHub")
+    st.caption(
+        "Enter any GitHub repo (e.g. `apache/commons-lang`) to pull all currently **open PRs** automatically, "
+        "OR paste a direct PR link (e.g. `https://github.com/apache/commons-lang/pull/1886`)."
+    )
+    col_in, col_n = st.columns([3, 1])
+    gh_input = col_in.text_input("GitHub Repository or Pull Request URL", value="apache/commons-lang")
+    max_prs = col_n.slider("Max Open PRs", 3, 15, 8)
+
+    if st.button("🚀 Fetch & Prioritize Live GitHub PRs", type="primary"):
+        if predictor is None:
+            st.error("Please place `chronoguard_prod.joblib` in `results/models/` first.")
+        else:
+            try:
+                owner, repo, pr_num = parse_github_url(gh_input)
+                with st.spinner(f"Fetching live PR data from github.com/{owner}/{repo}..."):
+                    if pr_num is not None:
+                        prs_df = fetch_single_pull_request(owner, repo, pr_num, token=github_token or None)
+                    else:
+                        prs_df = fetch_open_pull_requests(owner, repo, limit=max_prs, token=github_token or None)
+
+                if prs_df.empty:
+                    st.info(f"No open Pull Requests found in `{owner}/{repo}`.")
+                else:
+                    with st.spinner(f"Scoring {len(prs_df)} PR(s) with CodeBERT + ChronoGuard ensemble..."):
+                        scored = predictor.predict_commits(
+                            prs_df,
+                            high_risk_threshold=high_thr,
+                            medium_risk_threshold=med_thr,
+                        )
+                    url_map = prs_df.set_index("commit_id")["pr_url"].to_dict()
+
+                    k1, k2, k3, k4 = st.columns(4)
+                    k1.metric("PRs Analyzed", len(scored))
+                    k2.metric("🔴 High Risk", int((scored["risk_tier"] == "HIGH").sum()))
+                    k3.metric("🟡 Medium Risk", int((scored["risk_tier"] == "MEDIUM").sum()))
+                    k4.metric("🟢 Safe to Skim", int((scored["risk_tier"] == "LOW").sum()))
+
+                    st.markdown("#### Prioritized Code-Review Queue (Inspect Top-to-Bottom)")
+                    for _, row in scored.iterrows():
+                        _render_risk_card(row, pr_url=url_map.get(row["commit_id"]))
+
+                    with st.expander("View Full Technical Table (Model Breakdown)"):
+                        st.dataframe(scored, use_container_width=True)
+            except Exception as exc:
+                st.error(f"GitHub fetch failed: {exc}")
+
+# ==============================================================================
+# TAB 2: Live Git Repository Commits (Full 14 Historical Kamei Metrics)
+# ==============================================================================
+with tab2:
+    st.subheader("Scan Recent Commits from Any Git Repository (Full Git History Metrics)")
+    st.caption(
+        "Clones the repo shallowly (or reads a local Git folder) to compute all **14 exact historical Kamei metrics** "
+        "(file age, past developers, churn entropy, author subsystem experience) + CodeBERT semantics."
+    )
+    c_repo, c_cnt = st.columns([3, 1])
+    repo_source = c_repo.text_input(
+        "GitHub Clone URL or Local Git Folder Path",
+        value="https://github.com/apache/commons-lang.git",
+    )
+    n_commits = c_cnt.slider("Recent Commits", 5, 25, 10)
+
+    if st.button("🔍 Scan Git Repository Commits", type="primary"):
+        if predictor is None:
+            st.error("Please place `chronoguard_prod.joblib` in `results/models/` first.")
+        else:
+            tmp_dir = None
+            try:
+                src_path = Path(repo_source)
+                if src_path.exists() and (src_path / ".git").exists():
+                    target_repo = src_path
+                    proj_name = src_path.name
+                else:
+                    tmp_dir = Path(tempfile.mkdtemp(prefix="chronoguard_repo_"))
+                    with st.spinner(f"Shallow-cloning {repo_source} (depth=100)..."):
+                        subprocess.run(
+                            ["git", "clone", "--depth", "100", repo_source, str(tmp_dir)],
+                            check=True,
+                            capture_output=True,
+                            text=True,
+                        )
+                    target_repo = tmp_dir
+                    proj_name = repo_source.rstrip("/").split("/")[-1].removesuffix(".git")
+
+                with st.spinner(f"Extracting 14 Kamei metrics & diffs for latest {n_commits} commits..."):
+                    commits_df = extract_recent_commits(target_repo, n_commits=n_commits, project_name=proj_name)
+                with st.spinner("Running CodeBERT + ChronoGuard 3-family ensemble..."):
+                    scored = predictor.predict_commits(
+                        commits_df,
+                        high_risk_threshold=high_thr,
+                        medium_risk_threshold=med_thr,
+                    )
+
+                for _, row in scored.iterrows():
+                    _render_risk_card(row)
+
+                with st.expander("View Full Technical Table"):
+                    st.dataframe(scored, use_container_width=True)
+            except Exception as exc:
+                st.error(f"Repository scan failed: {exc}")
+            finally:
+                if tmp_dir and tmp_dir.exists():
+                    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+# ==============================================================================
+# TAB 3: Custom Commit / PR Diff Sandbox
+# ==============================================================================
+with tab3:
+    st.subheader("Interactive Commit / Diff Risk Checker")
+    preset = st.radio(
+        "Load Preset Example:",
+        ["Custom / Blank", "🟢 Safe 2-Line Javadoc Fix", "🔴 Risky Multi-File Concurrency Rewrite"],
+        horizontal=True,
+    )
+
+    if preset == "🟢 Safe 2-Line Javadoc Fix":
+        def_msg = "Fix typo in Javadoc comment for StringUtils.isEmpty"
+        def_diff = '- * Checks if a CharSequence is emtpy ("") or null.\n+ * Checks if a CharSequence is empty ("") or null.'
+        def_nf, def_ns, def_exp, def_sexp, def_la, def_ld = 1, 1, 180, 90, 1, 1
+    elif preset == "🔴 Risky Multi-File Concurrency Rewrite":
+        def_msg = "Refactor lock-free cache eviction and async retry queue across worker threads"
+        def_diff = (
+            "- synchronized (cacheLock) {\n-     if (entries.containsKey(key)) return entries.get(key);\n- }\n"
+            "+ Node prev = table.get(key);\n+ if (prev != null && prev.expiry > System.nanoTime()) {\n"
+            "+     evictionQueue.remove(prev);\n+     return prev.value;\n+ }\n"
+            "+ if (pendingRetries.incrementAndGet() > maxRetries) {\n+     table.clear();\n"
+            "+     workerPool.submit(() -> rebuildIndex(table, key, null));\n+ }"
+        )
+        def_nf, def_ns, def_exp, def_sexp, def_la, def_ld = 9, 3, 4, 0, 185, 92
+    else:
+        def_msg = "Fix edge case in request retry parser"
+        def_diff = "+ if (timeoutMs <= 0) throw new IllegalArgumentException(\"timeout must be > 0\");"
+        def_nf, def_ns, def_exp, def_sexp, def_la, def_ld = 2, 1, 25, 8, 12, 4
+
+    c_msg = st.text_input("Commit / PR Message", value=def_msg)
+    c_diff = st.text_area("Unified Code Diff (+ added / - removed lines)", value=def_diff, height=160)
+
+    s1, s2, s3, s4, s5 = st.columns(5)
+    nf_in = s1.number_input("Files Modified (nf)", 1, 100, def_nf)
+    ns_in = s2.number_input("Subsystems (ns)", 1, 20, def_ns)
+    la_in = s3.number_input("Lines Added (la)", 0, 5000, def_la)
+    ld_in = s4.number_input("Lines Deleted (ld)", 0, 5000, def_ld)
+    exp_in = s5.number_input("Author Prior Commits (exp)", 0, 1000, def_exp)
+
+    if st.button("⚡ Analyze This Commit", type="primary"):
+        if predictor is None:
+            st.error("Please place `chronoguard_prod.joblib` in `results/models/` first.")
+        else:
+            rec = build_manual_commit_record(
+                commit_id="custom_check",
+                commit_message=c_msg,
+                code_diff=c_diff,
+                nf=int(nf_in),
+                nd=max(1, min(int(nf_in), int(ns_in) + 1)),
+                ns=int(ns_in),
+                la=int(la_in),
+                ld=int(ld_in),
+                exp=float(exp_in),
+                rexp=float(exp_in) * 0.35,
+                sexp=float(def_sexp if preset != "Custom / Blank" else exp_in * 0.25),
+            )
+            with st.spinner("Analyzing with CodeBERT + LightGBM + CatBoost + MLP..."):
+                res = predictor.predict_commits(rec, high_risk_threshold=high_thr, medium_risk_threshold=med_thr)
+            _render_risk_card(res.iloc[0])
+            st.dataframe(res, use_container_width=True)
+
+# ==============================================================================
+# TAB 4: Evaluator Research Dashboard (Works Immediately from Saved Results!)
+# ==============================================================================
+with tab4:
+    st.subheader("Verified Research Results (27,319 Commits · 21 Projects · 48 Chronological Windows)")
+
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Delay Regimes Won", "6 / 6", "ROC-AUC, PR-AUC, P_opt, IFA, ECE")
+    m2.metric("False-Alarm Reduction (IFA)", "-66% to -70%", "17.7–20.0 → ~6.0 (p < 1e-5)")
+    m3.metric("Calibration Improvement (ECE)", "-33% to -37%", "0.061 → 0.039 (Large δ)")
+    m4.metric("Unseen 2017 R@20% LOC", "80.95%", "34/42 bugs caught · IFA = 2.0")
+
+    comp_csv = ROOT / "results" / "metrics" / "step4_chronoguard_comparison.csv"
+    if comp_csv.exists():
+        st.markdown("#### ChronoGuard vs. Strongest Baselines Across Label Verification Delays")
+        comp_df = pd.read_csv(comp_csv)
+        sc_sel = st.selectbox("Select Delay Scenario", comp_df["scenario"].unique().tolist(), index=3)
+        st.dataframe(comp_df[comp_df["scenario"] == sc_sel], use_container_width=True, hide_index=True)
+
+    pareto_csv = ROOT / "results" / "metrics" / "step5_pareto_delay90d_lam050.csv"
+    if pareto_csv.exists():
+        st.markdown("#### Interactive Pareto Operating Point Explorer (`delay_90d`, λ = 0.50)")
+        p_df = pd.read_csv(pareto_csv)
+        c0_pick = st.select_slider(
+            "Review Context-Switch Overhead (c₀ in LOC-equivalent):",
+            options=p_df["overhead_c0"].tolist(),
+            value=15.0,
+        )
+        sel_row = p_df[p_df["overhead_c0"] == c0_pick].iloc[0]
+        pc1, pc2, pc3, pc4 = st.columns(4)
+        pc1.metric("Recall@10% LOC", f"{sel_row['recall_at_10pct']*100:.2f}%")
+        pc2.metric("Recall@20% LOC", f"{sel_row['recall_at_20pct']*100:.2f}%")
+        pc3.metric("Effort-Aware P_opt", f"{sel_row['p_opt']:.4f}")
+        pc4.metric("Initial False Alarms (IFA ↓)", f"{sel_row['ifa']:.2f}")
+        st.line_chart(p_df.set_index("overhead_c0")[["recall_at_20pct", "p_opt"]])
+
+    abl_csv = ROOT / "results" / "metrics" / "step5_ablation_results.csv"
+    if abl_csv.exists():
+        st.markdown("#### Complete 8-Variant Pillar Ablation Study (`delay_90d`)")
+        st.dataframe(pd.read_csv(abl_csv), use_container_width=True, hide_index=True)
+
+    v2017_json = ROOT / "results" / "metrics" / "step6_live_verification_2017.json"
+    if v2017_json.exists():
+        with st.expander("Unseen Real 2017 Verification JSON (Confusion Matrices & Top-K Lift)"):
+            st.json(json.loads(v2017_json.read_text(encoding="utf-8")))
