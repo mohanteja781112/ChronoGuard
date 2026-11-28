@@ -1,0 +1,54 @@
+{
+  "phase2_allocation": {
+    "delay_empirical": {
+      "reliability_stats": {"mean_r_k": 0.81, "min_r_k": 0.6577, "max_r_k": 0.8963, "q25_threshold": 0.7738, "n_low_reliability_windows": 12},
+      "overall": {
+        "naive_risk_only": {"recall_at_10pct": 0.1266, "recall_at_20pct": 0.2867, "p_opt": 0.6026, "ifa": 0.3125, "p10_recall_at_20pct": 0.1400, "p90_ifa": 0.0},
+        "pure_effort_density": {"recall_at_10pct": 0.5325, "recall_at_20pct": 0.6951, "p_opt": 0.8653, "ifa": 15.7083, "p10_recall_at_20pct": 0.6000, "p90_ifa": 28.3},
+        "fixed_uncertainty_overhead": {"recall_at_10pct": 0.4903, "recall_at_20pct": 0.6622, "p_opt": 0.8556, "ifa": 5.8958, "p10_recall_at_20pct": 0.5714, "p90_ifa": 7.3},
+        "adaptive_effort_fallback": {"recall_at_10pct": 0.5014, "recall_at_20pct": 0.6817, "p_opt": 0.8614, "ifa": 7.1042, "p10_recall_at_20pct": 0.5714, "p90_ifa": 6.9},
+        "adaptive_uncertainty_audit": {"recall_at_10pct": 0.4976, "recall_at_20pct": 0.6679, "p_opt": 0.8588, "ifa": 6.4583, "p10_recall_at_20pct": 0.5687, "p90_ifa": 7.0}
+      },
+      "low_reliability_regime": {
+        "naive_risk_only": {"recall_at_10pct": 0.1334, "recall_at_20pct": 0.3086, "p_opt": 0.6168, "ifa": 0.0},
+        "pure_effort_density": {"recall_at_10pct": 0.5624, "recall_at_20pct": 0.7259, "p_opt": 0.8794, "ifa": 8.8333},
+        "fixed_uncertainty_overhead": {"recall_at_10pct": 0.5314, "recall_at_20pct": 0.7058, "p_opt": 0.8696, "ifa": 1.5},
+        "adaptive_effort_fallback": {"recall_at_10pct": 0.5411, "recall_at_20pct": 0.7235, "p_opt": 0.8729, "ifa": 1.4167},
+        "adaptive_uncertainty_audit": {"recall_at_10pct": 0.5281, "recall_at_20pct": 0.7081, "p_opt": 0.8723, "ifa": 1.8333}
+      }
+    },
+    "delay_90d": {
+      "reliability_stats": {"mean_r_k": 0.8177, "min_r_k": 0.5985, "max_r_k": 0.9395, "q25_threshold": 0.789, "n_low_reliability_windows": 12},
+      "overall": {
+        "naive_risk_only": {"recall_at_10pct": 0.1167, "recall_at_20pct": 0.2917, "p_opt": 0.6020, "ifa": 0.3542, "p10_recall_at_20pct": 0.1423, "p90_ifa": 1.0},
+        "pure_effort_density": {"recall_at_10pct": 0.5380, "recall_at_20pct": 0.6930, "p_opt": 0.8666, "ifa": 15.4583, "p10_recall_at_20pct": 0.5950, "p90_ifa": 24.2},
+        "fixed_uncertainty_overhead": {"recall_at_10pct": 0.4961, "recall_at_20pct": 0.6615, "p_opt": 0.8552, "ifa": 5.9375, "p10_recall_at_20pct": 0.5555, "p90_ifa": 7.6},
+        "adaptive_effort_fallback": {"recall_at_10pct": 0.5110, "recall_at_20pct": 0.6787, "p_opt": 0.8590, "ifa": 8.1250, "p10_recall_at_20pct": 0.5731, "p90_ifa": 10.3},
+        "adaptive_uncertainty_audit": {"recall_at_10pct": 0.5021, "recall_at_20pct": 0.6653, "p_opt": 0.8579, "ifa": 6.6250, "p10_recall_at_20pct": 0.5584, "p90_ifa": 9.0}
+      },
+      "low_reliability_regime": {
+        "naive_risk_only": {"recall_at_10pct": 0.1638, "recall_at_20pct": 0.3331, "p_opt": 0.6181, "ifa": 0.1667},
+        "pure_effort_density": {"recall_at_10pct": 0.6016, "recall_at_20pct": 0.7394, "p_opt": 0.8904, "ifa": 5.25},
+        "fixed_uncertainty_overhead": {"recall_at_10pct": 0.5751, "recall_at_20pct": 0.7346, "p_opt": 0.8824, "ifa": 0.5833},
+        "adaptive_effort_fallback": {"recall_at_10pct": 0.5882, "recall_at_20pct": 0.7486, "p_opt": 0.8875, "ifa": 0.9167},
+        "adaptive_uncertainty_audit": {"recall_at_10pct": 0.5789, "recall_at_20pct": 0.7389, "p_opt": 0.8834, "ifa": 0.5833}
+      }
+    }
+  },
+  "phase3_chronoreplay_20pct": {
+    "delay_empirical": {
+      "Effort-Naive Risk (p)": {"total_bugs": 1897, "caught": 495, "capture_rate": 0.2609, "cum_ifa": 15.0, "p90_ifa": 0.0},
+      "Pure Effort Density (p/LOC)": {"total_bugs": 1897, "caught": 1313, "capture_rate": 0.6921, "cum_ifa": 754.0, "p90_ifa": 28.3},
+      "Fixed Allocation (r_k = 1)": {"total_bugs": 1897, "caught": 1260, "capture_rate": 0.6642, "cum_ifa": 283.0, "p90_ifa": 7.3},
+      "ChronoGuard Adaptive (Effort Fallback)": {"total_bugs": 1897, "caught": 1291, "capture_rate": 0.6805, "cum_ifa": 341.0, "p90_ifa": 6.9},
+      "ChronoGuard Adaptive (Uncertainty Audit)": {"total_bugs": 1897, "caught": 1269, "capture_rate": 0.6690, "cum_ifa": 310.0, "p90_ifa": 7.0}
+    },
+    "delay_90d": {
+      "Effort-Naive Risk (p)": {"total_bugs": 1897, "caught": 499, "capture_rate": 0.2630, "cum_ifa": 17.0, "p90_ifa": 1.0},
+      "Pure Effort Density (p/LOC)": {"total_bugs": 1897, "caught": 1311, "capture_rate": 0.6911, "cum_ifa": 742.0, "p90_ifa": 24.2},
+      "Fixed Allocation (r_k = 1)": {"total_bugs": 1897, "caught": 1268, "capture_rate": 0.6684, "cum_ifa": 285.0, "p90_ifa": 7.6},
+      "ChronoGuard Adaptive (Effort Fallback)": {"total_bugs": 1897, "caught": 1295, "capture_rate": 0.6827, "cum_ifa": 390.0, "p90_ifa": 10.3},
+      "ChronoGuard Adaptive (Uncertainty Audit)": {"total_bugs": 1897, "caught": 1276, "capture_rate": 0.6726, "cum_ifa": 318.0, "p90_ifa": 9.0}
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "delay_empirical": {
+    "strategies": {
+      "uncalibrated_raw": {"n_active_windows": 46, "ece_mean": 0.0412, "brier_mean": 0.0602, "log_loss_mean": 0.2140, "signed_bias_mean": -0.0121, "abs_bias_mean": 0.0263},
+      "naive_recent_biased": {"n_active_windows": 46, "ece_mean": 0.0413, "brier_mean": 0.0613, "log_loss_mean": 0.2172, "signed_bias_mean": -0.0277, "abs_bias_mean": 0.0295},
+      "matured_only_platt": {"n_active_windows": 46, "ece_mean": 0.0358, "brier_mean": 0.0583, "log_loss_mean": 0.2083, "signed_bias_mean": -0.0044, "abs_bias_mean": 0.0180},
+      "delay_aware_ht_platt": {"n_active_windows": 46, "ece_mean": 0.0369, "brier_mean": 0.0583, "log_loss_mean": 0.2079, "signed_bias_mean": -0.0042, "abs_bias_mean": 0.0177}
+    }
+  },
+  "delay_90d": {
+    "strategies": {
+      "uncalibrated_raw": {"n_active_windows": 45, "ece_mean": 0.0409, "brier_mean": 0.0606, "log_loss_mean": 0.2158, "signed_bias_mean": -0.0123, "abs_bias_mean": 0.0273},
+      "naive_recent_biased": {"n_active_windows": 45, "ece_mean": 0.0441, "brier_mean": 0.0628, "log_loss_mean": 0.2232, "signed_bias_mean": -0.0278, "abs_bias_mean": 0.0313},
+      "matured_only_platt": {"n_active_windows": 45, "ece_mean": 0.0365, "brier_mean": 0.0585, "log_loss_mean": 0.2087, "signed_bias_mean": 0.0072, "abs_bias_mean": 0.0161},
+      "delay_aware_ht_platt": {"n_active_windows": 45, "ece_mean": 0.0375, "brier_mean": 0.0585, "log_loss_mean": 0.2087, "signed_bias_mean": 0.0061, "abs_bias_mean": 0.0158}
+    }
+  }
+}

@@ -18,6 +18,11 @@ from .metrics import (
     compute_recall_at_effort,
     evaluate_predictions,
 )
+from .protocol import (
+    assign_drift_era,
+    evaluate_chronoreplay_protocol,
+    save_chronoreplay_protocol_plot,
+)
 from .statistics import (
     compute_cliffs_delta,
     export_ablation_latex,
@@ -29,6 +34,7 @@ from .statistics import (
 )
 
 __all__ = [
+    "assign_drift_era",
     "build_training_ablation_configs",
     "compute_brier_score",
     "compute_cliffs_delta",
@@ -37,6 +43,7 @@ __all__ = [
     "compute_ifa",
     "compute_p_opt",
     "compute_recall_at_effort",
+    "evaluate_chronoreplay_protocol",
     "evaluate_posthoc_ranking_variant",
     "evaluate_predictions",
     "export_ablation_latex",
@@ -47,6 +54,7 @@ __all__ = [
     "run_pareto_sensitivity_sweep",
     "run_step5_ablation_suite",
     "save_ablation_bar_plot",
+    "save_chronoreplay_protocol_plot",
     "save_longitudinal_drift_plot",
     "save_pareto_frontier_plot",
     "significance_stars",

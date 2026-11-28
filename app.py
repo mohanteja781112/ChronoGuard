@@ -363,5 +363,35 @@ with tab4:
 
     v2017_json = ROOT / "results" / "metrics" / "step6_live_verification_2017.json"
     if v2017_json.exists():
-        with st.expander("Unseen Real 2017 Verification JSON (Confusion Matrices & Top-K Lift)"):
-            st.json(json.loads(v2017_json.read_text(encoding="utf-8")))
+        v2017 = json.loads(v2017_json.read_text(encoding="utf-8"))
+        st.markdown("#### Unseen Real 2017 Holdout Accuracy & Confusion Matrices (1,288 Commits, 42 Buggy)")
+        thr_df = pd.DataFrame(v2017["threshold_confusion_matrices"])
+        thr_df["accuracy_pct"] = (thr_df["accuracy"] * 100.0).round(2).astype(str) + "%"
+        st.dataframe(
+            thr_df[["threshold", "accuracy_pct", "precision", "recall", "f1", "tp", "fp", "tn", "fn", "flagged_commits"]],
+            use_container_width=True,
+            hide_index=True,
+        )
+
+    p1_json = ROOT / "results" / "metrics" / "phase1_delay_aware_calibration.json"
+    if p1_json.exists():
+        p1_data = json.loads(p1_json.read_text(encoding="utf-8"))
+        st.markdown("#### Contribution 1: Delay-Aware Calibration Signal (Censoring-Bias Correction)")
+        p1_sc = st.selectbox("Calibration Scenario", list(p1_data.keys()), key="p1_sc_sel")
+        p1_tbl = pd.DataFrame(p1_data[p1_sc]["strategies"]).T.reset_index().rename(columns={"index": "strategy"})
+        st.dataframe(p1_tbl, use_container_width=True, hide_index=True)
+
+    p23_json = ROOT / "results" / "metrics" / "phase2_3_contributions_summary.json"
+    if p23_json.exists():
+        p23_data = json.loads(p23_json.read_text(encoding="utf-8"))
+        st.markdown("#### Contributions 2 & 3: Reliability-Weighted Allocation & ChronoReplay (12 Years, 1,897 Bugs)")
+        p2_sc = st.selectbox("Allocation & ChronoReplay Scenario", list(p23_data["phase2_allocation"].keys()), key="p2_sc_sel")
+        c_left, c_right = st.columns(2)
+        with c_left:
+            st.caption("Low-Reliability Drift Windows (Bottom 25% Online Reliability r_k)")
+            low_df = pd.DataFrame(p23_data["phase2_allocation"][p2_sc]["low_reliability_regime"]).T.reset_index().rename(columns={"index": "strategy"})
+            st.dataframe(low_df, use_container_width=True, hide_index=True)
+        with c_right:
+            st.caption("ChronoReplay: Cumulative Real Bugs Caught Within 20% LOC Budget (2006–2017)")
+            cr_df = pd.DataFrame(p23_data["phase3_chronoreplay_20pct"][p2_sc]).T.reset_index().rename(columns={"index": "strategy"})
+            st.dataframe(cr_df, use_container_width=True, hide_index=True)

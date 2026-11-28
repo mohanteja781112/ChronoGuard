@@ -1,9 +1,23 @@
-# Secrets & credentials (NEVER commit)
+# Unpublished research paper & LaTeX build artifacts (keep private locally until publication)
+paper/
+paper/*.tex
+paper/*.bib
+paper/*.pdf
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.out
+paper/*.toc
+paper/*.synctex.gz
+paper/*.zip
+
+# Secrets, tokens & credentials (NEVER commit)
 .env
 .env.*
 *.pem
 *.key
 *.p12
+*.token
 *secret*
 *credentials*
 .streamlit/secrets.toml
@@ -30,7 +44,7 @@ data/processed/*
 data/embeddings/*
 !data/embeddings/.gitkeep
 
-# Temporary run checkpoints & CI scratch outputs
+# Temporary run checkpoints, CI scratch & backup files
 results/metrics/step4_checkpoints/
 results/metrics/step5_checkpoints/
 catboost_info/
@@ -38,6 +52,7 @@ chronoguard_comment.md
 chronoguard_result.json
 *.log
 *.tmp
+*.bak
 
 # Notebook checkpoints
 .ipynb_checkpoints/
