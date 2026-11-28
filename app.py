@@ -14,6 +14,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import streamlit as st
 
@@ -29,6 +30,10 @@ from chronoguard.inference import (
     fetch_open_pull_requests,
     fetch_single_pull_request,
     parse_github_url,
+)
+from chronoguard.models import (
+    DEFAULT_ALLOCATION_CONFIGS,
+    score_commits_with_allocation,
 )
 
 st.set_page_config(
@@ -127,6 +132,73 @@ if default_gh_token and not github_token_input.strip():
 high_thr = st.sidebar.slider("High Risk Threshold (%)", 20, 60, 35, 5) / 100.0
 med_thr = st.sidebar.slider("Medium Risk Threshold (%)", 5, 30, 15, 5) / 100.0
 
+st.sidebar.divider()
+st.sidebar.markdown("### ⚖️ Adaptive Budget Allocation (Phase 2)")
+ALLOC_BY_LABEL = {cfg.display_name: cfg for cfg in DEFAULT_ALLOCATION_CONFIGS}
+alloc_options = [
+    "ChronoGuard Adaptive (Effort Fallback)",
+    "ChronoGuard Adaptive (Uncertainty Audit)",
+    "Fixed Allocation (r_k = 1)",
+    "Effort-Naive Risk (p)",
+    "Pure Effort Density (p/LOC)",
+]
+selected_alloc_label = st.sidebar.selectbox(
+    "Ranking Strategy",
+    options=alloc_options,
+    index=0,
+    help="Controls how ChronoGuard prioritizes PRs/commits per unit of review effort.",
+)
+active_alloc_cfg = ALLOC_BY_LABEL[selected_alloc_label]
+reliability_r_k = st.sidebar.slider(
+    "Online Reliability Score (r_k)",
+    min_value=0.25,
+    max_value=1.00,
+    value=0.81,
+    step=0.05,
+    help="Verified historical mean is 0.81. Drag lower (< 0.70) to simulate drift & trigger conservative fallback live!",
+)
+if active_alloc_cfg.mode.startswith("adaptive_"):
+    if reliability_r_k < 0.75:
+        st.sidebar.warning(
+            f"⚠️ Low reliability (r_k = {reliability_r_k:.2f}): conservative fallback weight "
+            f"(1 − r_k = {1.0 - reliability_r_k:.2f}) actively shifting review budget!"
+        )
+    else:
+        st.sidebar.caption(
+            f"Active: `Score = (risk × {reliability_r_k:.2f} − λ·σ + fallback) / (LOC + 15)`"
+        )
+
+
+def _apply_phase2_allocation(
+    scored_df: pd.DataFrame,
+    high_threshold: float,
+    med_threshold: float,
+) -> pd.DataFrame:
+    """Re-rank scored commits/PRs live using Phase 2 Reliability-Weighted Adaptive Allocation."""
+    out = scored_df.copy()
+    p_cal = out["p_cal"].to_numpy(dtype=np.float64)
+    unc = out["epistemic_std"].to_numpy(dtype=np.float64)
+    eff = np.maximum(out["effort_loc"].to_numpy(dtype=np.float64), 1.0)
+
+    prio = score_commits_with_allocation(
+        probs=p_cal,
+        epistemic_std=unc,
+        effort=eff,
+        config=active_alloc_cfg,
+        reliability_r=reliability_r_k,
+        matured_prior=0.085,
+    )
+    out["priority_score"] = np.round(prio, 6)
+    out["risk_tier"] = [
+        "HIGH" if p >= high_threshold else ("MEDIUM" if p >= med_threshold else "LOW")
+        for p in p_cal
+    ]
+    order = np.lexsort((eff, -prio))
+    ranks = np.empty(len(out), dtype=int)
+    ranks[order] = np.arange(1, len(out) + 1)
+    out["review_rank"] = ranks
+    return out.sort_values("review_rank").reset_index(drop=True)
+
 st.title("🛡️ ChronoGuard — Smart Pull Request & Commit Risk Triage")
 st.markdown(
     "Predicts **which Pull Requests and commits are most likely to introduce hidden bugs** using "
@@ -167,27 +239,16 @@ with tab1:
 
                 if prs_df.empty:
                     st.info(f"No open Pull Requests found in `{owner}/{repo}`.")
+                    st.session_state.pop("tab1_scored", None)
                 else:
                     with st.spinner(f"Scoring {len(prs_df)} PR(s) with CodeBERT + ChronoGuard ensemble..."):
-                        scored = predictor.predict_commits(
+                        scored_base = predictor.predict_commits(
                             prs_df,
                             high_risk_threshold=high_thr,
                             medium_risk_threshold=med_thr,
                         )
-                    url_map = prs_df.set_index("commit_id")["pr_url"].to_dict()
-
-                    k1, k2, k3, k4 = st.columns(4)
-                    k1.metric("PRs Analyzed", len(scored))
-                    k2.metric("🔴 High Risk", int((scored["risk_tier"] == "HIGH").sum()))
-                    k3.metric("🟡 Medium Risk", int((scored["risk_tier"] == "MEDIUM").sum()))
-                    k4.metric("🟢 Safe to Skim", int((scored["risk_tier"] == "LOW").sum()))
-
-                    st.markdown("#### Prioritized Code-Review Queue (Inspect Top-to-Bottom)")
-                    for _, row in scored.iterrows():
-                        _render_risk_card(row, pr_url=url_map.get(row["commit_id"]))
-
-                    with st.expander("View Full Technical Table (Model Breakdown)"):
-                        st.dataframe(scored, use_container_width=True)
+                    st.session_state["tab1_scored"] = scored_base
+                    st.session_state["tab1_urls"] = prs_df.set_index("commit_id")["pr_url"].to_dict()
             except Exception as exc:
                 err_msg = str(exc)
                 if "403" in err_msg and "rate limit" in err_msg.lower():
@@ -199,6 +260,25 @@ with tab1:
                     )
                 else:
                     st.error(f"GitHub fetch failed: {exc}")
+
+    if "tab1_scored" in st.session_state:
+        scored = _apply_phase2_allocation(st.session_state["tab1_scored"], high_thr, med_thr)
+        url_map = st.session_state.get("tab1_urls", {})
+
+        k1, k2, k3, k4 = st.columns(4)
+        k1.metric("PRs Analyzed", len(scored))
+        k2.metric("🔴 High Risk", int((scored["risk_tier"] == "HIGH").sum()))
+        k3.metric("🟡 Medium Risk", int((scored["risk_tier"] == "MEDIUM").sum()))
+        k4.metric("🟢 Safe to Skim", int((scored["risk_tier"] == "LOW").sum()))
+
+        st.markdown(
+            f"#### Prioritized Code-Review Queue — `{selected_alloc_label}` (`r_k = {reliability_r_k:.2f}`)"
+        )
+        for _, row in scored.iterrows():
+            _render_risk_card(row, pr_url=url_map.get(row["commit_id"]))
+
+        with st.expander("View Full Technical Table (Model Breakdown)"):
+            st.dataframe(scored, use_container_width=True)
 
 # ==============================================================================
 # TAB 2: Live Git Repository Commits (Full 14 Historical Kamei Metrics)
@@ -241,22 +321,28 @@ with tab2:
                 with st.spinner(f"Extracting 14 Kamei metrics & diffs for latest {n_commits} commits..."):
                     commits_df = extract_recent_commits(target_repo, n_commits=n_commits, project_name=proj_name)
                 with st.spinner("Running CodeBERT + ChronoGuard 3-family ensemble..."):
-                    scored = predictor.predict_commits(
+                    scored_base = predictor.predict_commits(
                         commits_df,
                         high_risk_threshold=high_thr,
                         medium_risk_threshold=med_thr,
                     )
-
-                for _, row in scored.iterrows():
-                    _render_risk_card(row)
-
-                with st.expander("View Full Technical Table"):
-                    st.dataframe(scored, use_container_width=True)
+                st.session_state["tab2_scored"] = scored_base
             except Exception as exc:
                 st.error(f"Repository scan failed: {exc}")
             finally:
                 if tmp_dir and tmp_dir.exists():
                     shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    if "tab2_scored" in st.session_state:
+        scored = _apply_phase2_allocation(st.session_state["tab2_scored"], high_thr, med_thr)
+        st.markdown(
+            f"#### Prioritized Commit Queue — `{selected_alloc_label}` (`r_k = {reliability_r_k:.2f}`)"
+        )
+        for _, row in scored.iterrows():
+            _render_risk_card(row)
+
+        with st.expander("View Full Technical Table"):
+            st.dataframe(scored, use_container_width=True)
 
 # ==============================================================================
 # TAB 3: Custom Commit / PR Diff Sandbox
@@ -316,7 +402,8 @@ with tab3:
                 sexp=float(def_sexp if preset != "Custom / Blank" else exp_in * 0.25),
             )
             with st.spinner("Analyzing with CodeBERT + LightGBM + CatBoost + MLP..."):
-                res = predictor.predict_commits(rec, high_risk_threshold=high_thr, medium_risk_threshold=med_thr)
+                res_raw = predictor.predict_commits(rec, high_risk_threshold=high_thr, medium_risk_threshold=med_thr)
+            res = _apply_phase2_allocation(res_raw, high_thr, med_thr)
             _render_risk_card(res.iloc[0])
             st.dataframe(res, use_container_width=True)
 
